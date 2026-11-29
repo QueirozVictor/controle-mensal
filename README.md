@@ -1,36 +1,90 @@
 # Controle mensal
 
-Aplicação Next.js para registrar receitas e despesas. O núcleo financeiro e a persistência são independentes da interface, para que o armazenamento local possa ser substituído por uma API.
+Aplicação web para acompanhar receitas, despesas e metas de economia por mês. O projeto usa Next.js e mantém os dados no navegador, com regras financeiras e persistência organizadas em módulos independentes da interface.
 
-## Estrutura
+**Demonstração:** [controle-mensal-alpha.vercel.app](https://controle-mensal-alpha.vercel.app/)
 
-- `src/types`: contratos do domínio, categorias e resultados explícitos de operação.
-- `src/utils/validarRegistro.ts`: validação e normalização central de todas as entradas, inclusive dados carregados.
-- `src/domain/resumoFinanceiro.ts`: cálculo mensal de receitas, despesas, saldo e despesas por categoria.
-- `src/repositories`: contratos assíncronos e adaptadores LocalStorage para registros, categorias e metas.
-- `src/context/Context.tsx`: coordena operações; persiste antes de publicar mudanças e serializa gravações concorrentes.
+## Funcionalidades
 
-Categorias são entidades próprias (`id`, nome e tipo), persistidas separadamente. Lançamentos referenciam `categoriaId`; os IDs mantêm as referências estáveis quando o nome muda. A exclusão é bloqueada enquanto houver lançamentos associados e cada tipo sempre mantém ao menos uma categoria.
+- Cadastro e organização de receitas e despesas por tipo, categoria, descrição, valor e data.
+- Resumo mensal de receitas, despesas, saldo e despesas agrupadas por categoria.
+- Gerenciamento de categorias de receita e despesa. Os lançamentos referenciam categorias por identificador; a exclusão de uma categoria associada a lançamentos é bloqueada, e cada tipo mantém ao menos uma categoria.
+- Definição de meta de economia por mês e comparação da meta com o saldo calculado.
+- Persistência local no navegador e migração de dados do formato anterior.
+- Validação e normalização centralizadas, inclusive para dados carregados do armazenamento.
 
-Metas de economia são definidas por competência mensal (`YYYY-MM`) e persistidas separadamente. Um valor zero remove a meta daquele mês. O painel compara a meta com o saldo mensal calculado a partir dos lançamentos.
+## Tecnologias
 
-## Dados e migração local
-
-Os registros incluem tipo, ID da categoria, descrição, valor e data civil (`YYYY-MM-DD`). Valores aceitam no máximo duas casas decimais. Totais são calculados em centavos.
-
-Os repositórios gravam em `controle-financeiro.registros`, `controle-financeiro.categorias` e `controle-financeiro.metas`. Na primeira leitura, importa a chave antiga `registros`, acrescentando uma categoria padrão e a data do dia da migração aos registros que ainda não tinham esses campos. A chave antiga é preservada. Categorias do formato anterior viram IDs estáveis compatíveis com os lançamentos migrados. JSON corrompido, registros inválidos, IDs duplicados ou versões desconhecidas interrompem a leitura sem substituir os dados existentes.
-
-## Limites de segurança
-
-LocalStorage é armazenamento local de conveniência, não uma fronteira de segurança: quem controla o navegador ou o perfil do sistema pode ler, alterar ou apagar esses dados. Sem login, pessoas que compartilham o mesmo perfil do navegador também compartilham registros e categorias; perfis de navegador diferentes mantêm armazenamentos separados. A validação do cliente previne dados inconsistentes acidentais, mas não autentica usuários nem protege contra adulteração deliberada. Não armazenar segredos ou credenciais nesse repositório.
-
-Para sincronização futura, as implementações remotas devem cumprir `RegistroRepository` e `CategoriaRepository`, repetir as validações no servidor e derivar a identidade do usuário da sessão autenticada. Registros e categorias precisam ser vinculados ao usuário no banco, com regras de acesso que impeçam leitura ou alteração cruzada. Backups e migrações pertencem à camada remota; chaves administrativas nunca devem ir para o cliente.
+- [Next.js](https://nextjs.org/) 16
+- [React](https://react.dev/) 19
+- [TypeScript](https://www.typescriptlang.org/)
+- CSS
+- [Jest](https://jestjs.io/) e [Testing Library](https://testing-library.com/) para testes
+- ESLint para análise estática
 
 ## Executar localmente
 
+### Pré-requisitos
+
+- Node.js e npm instalados.
+
+A versão mínima de Node.js não está declarada nos arquivos do projeto.
+
+### Instalação e desenvolvimento
+
 ```bash
+git clone https://github.com/QueirozVictor/controle-mensal.git
+cd controle-mensal
 npm install
 npm run dev
 ```
 
-A aplicação será servida em `http://localhost:3000`.
+Abra [http://localhost:3000](http://localhost:3000) no navegador.
+
+## Scripts disponíveis
+
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Inicia o servidor de desenvolvimento Next.js. |
+| `npm run build` | Gera a versão de produção. |
+| `npm run start` | Inicia o servidor para a versão de produção já compilada. |
+| `npm run lint` | Executa o ESLint. |
+| `npm test` | Executa os testes com Jest. |
+| `npm run test:watch` | Executa os testes em modo de observação. |
+
+Para executar em produção, rode `npm run build` e depois `npm run start`.
+
+## Estrutura do projeto
+
+```text
+src/
+├── app/            # Rotas e layout Next.js, incluindo lançamentos e resumo
+├── components/     # Componentes da interface
+├── context/        # Coordenação do estado e das operações da aplicação
+├── domain/         # Regras de negócio e cálculos financeiros
+├── hooks/          # Hooks React
+├── repositories/   # Contratos de persistência e adaptadores LocalStorage
+├── styles/         # Estilos
+├── test/           # Testes
+├── types/          # Tipos e contratos do domínio
+└── utils/          # Validação e normalização dos registros
+```
+
+O cálculo mensal central está em `src/domain/resumoFinanceiro.ts`; a validação dos registros fica em `src/utils/validarRegistro.ts`. A camada `src/repositories` contém contratos assíncronos e adaptadores locais para registros, categorias e metas. `src/context/Context.tsx` coordena as operações, persistindo as alterações antes de atualizar o estado publicado.
+
+## Dados e armazenamento
+
+Os dados são guardados no `localStorage` do navegador, nas chaves `controle-financeiro.registros`, `controle-financeiro.categorias` e `controle-financeiro.metas`. Não é necessário configurar banco de dados ou arquivo de ambiente para executar a aplicação conforme o código disponível.
+
+Na primeira leitura, o aplicativo tenta migrar dados da chave antiga `registros`, preservando essa chave. A migração completa os campos de categoria e data que faltavam nos registros antigos. Dados corrompidos, registros inválidos, IDs duplicados ou versões desconhecidas interrompem a leitura sem substituir os dados existentes.
+
+As datas são tratadas como datas civis no formato `YYYY-MM-DD`. Valores aceitam até duas casas decimais, e os totais são calculados em centavos. Metas são associadas a uma competência mensal no formato `YYYY-MM`; definir o valor como zero remove a meta daquele mês.
+
+## Limites de segurança
+
+O armazenamento local é vinculado ao perfil do navegador. Não há autenticação nem sincronização entre usuários ou dispositivos. Quem tem acesso ao perfil do navegador pode ler, alterar ou apagar esses dados; portanto, não armazene segredos ou credenciais no aplicativo. A validação no cliente ajuda a evitar inconsistências acidentais, mas não protege contra adulteração deliberada.
+
+
+
+
+Desenvolvido por [Victor Queiroz](https://github.com/QueirozVictor).
